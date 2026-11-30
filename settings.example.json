@@ -1,0 +1,9 @@
+{
+  "actorName": "example-user",
+  "includeDetails": false,
+  "clients": {
+    "cli": {
+      "responseCompleted": true
+    }
+  }
+}

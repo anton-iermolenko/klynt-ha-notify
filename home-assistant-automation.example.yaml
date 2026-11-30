@@ -1,0 +1,18 @@
+alias: Cline CLI activity
+triggers:
+  - trigger: webhook
+    webhook_id: !secret cline_webhook_id
+    allowed_methods:
+      - POST
+    local_only: true
+conditions:
+  - condition: template
+    value_template: >-
+      {{ trigger.json is defined and trigger.json.get('event') in
+         ['cline.waiting_for_answer', 'cline.response_completed', 'cline.response_failed'] }}
+actions:
+  - action: persistent_notification.create
+    data:
+      title: "Cline CLI ({{ trigger.json.actor.name }})"
+      message: "{{ trigger.json.data.message }}"
+mode: queued
