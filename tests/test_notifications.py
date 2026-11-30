@@ -63,6 +63,24 @@ class Notifications(unittest.TestCase):
         ):
             self.assertIsNone(notify.notification(payload, {}))
 
+    def test_mistake_limit_shutdown_uses_the_failure_payload(self):
+        for reason in (
+            "Maximum consecutive mistakes reached (3)",
+            "mistake_limit_reached",
+            "Stopped after 3/3 consecutive mistakes (tool_error) at iteration 4.",
+        ):
+            with self.subTest(reason=reason):
+                payload = {"hookName": "session_shutdown", "reason": reason, "taskId": "example-task"}
+                self.assertEqual(notify.notification(payload, {}),
+                                 notify.notification({"hookName": "agent_error", "taskId": "example-task"}, {}))
+                self.assertTrue(notify.notification(payload, {"includeDetails": True})["message"].endswith(reason))
+                self.assertIsNone(notify.notification({**payload, "parent_agent_id": "root"}, {}))
+
+    def test_ordinary_session_shutdown_sends_no_alert(self):
+        for reason in (None, "user cancelled", "session closed", "aborted"):
+            payload = {"hookName": "session_shutdown", "reason": reason}
+            self.assertIsNone(notify.notification(payload, {}))
+
     def test_missing_and_empty_url_allow_cline_to_continue(self):
         payload = {"hookName": "agent_end"}
         with patch.object(notify, "build_opener") as opener:
@@ -107,6 +125,8 @@ class Notifications(unittest.TestCase):
         self.assertNotIn("example-private-url", output.getvalue())
         self.assertEqual(url_file.read_text(), "example-private-url")
         self.assertEqual({p.name for p in self.hooks.iterdir()}, {*notify.HOOK_NAMES, "cline_ha_notify.py"})
+        plugin = self.hooks.parent / "plugins" / "cline-ha-notify.js"
+        self.assertIn("/libexec/mistake-limit.js", plugin.read_text())
 
     @unittest.skipIf(os.name != "posix", "CLI hooks run on Unix-like systems")
     def test_install_preserves_conflicts_and_unrelated_hooks(self):

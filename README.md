@@ -1,6 +1,6 @@
 # Cline Home Assistant notifications
 
-Send Home Assistant notifications when the Cline CLI asks a question, finishes a response, or stops with an error. Hook delivery is best effort. An absent or empty webhook file leaves Cline running normally, and network requests time out after three seconds.
+Send Home Assistant notifications when the Cline CLI asks a question, finishes a response, or stops with an error or after repeated mistakes. Hook delivery is best effort. An absent or empty webhook file leaves Cline running normally, and network requests time out after three seconds.
 
 ## Install with Homebrew
 
@@ -17,7 +17,7 @@ brew "anton-iermolenko/repack/cline-ha-notify", trusted: true,
      postinstall: '"${HOMEBREW_PREFIX}/opt/cline-ha-notify/bin/cline-ha-notify" install-hooks'
 ```
 
-The setup command writes executable hooks to `~/.cline/hooks/`, or `$CLINE_DIR/hooks/` if set. Run it as the user who runs the CLI. Setup preserves unrelated hooks and stops before overwriting a conflicting hook. If the webhook file needs to be set up, the command prints its location. The VS Code extension uses its own hook directory.
+The setup command writes executable hooks to `~/.cline/hooks/`, or `$CLINE_DIR/hooks/` if set. It also registers a bundled mistake-limit observer in the matching `plugins/` directory. The observer acts only for sessions whose client is `cline-cli`. Run setup as the user who runs the CLI. Setup preserves unrelated hooks and stops before overwriting a conflicting file. If the webhook file needs to be set up, the command prints its location.
 
 ## Configure Home Assistant
 
@@ -40,6 +40,7 @@ Optional settings go in `~/.config/cline-ha-notify/settings.json`. See [the exam
 | `PreToolUse.py` for a question tool | `cline.waiting_for_answer` |
 | `TaskComplete.py` after a successful response | `cline.response_completed` |
 | `TaskError.py` after a terminal error | `cline.response_failed` |
+| Bundled observer when the CLI stops after too many consecutive mistakes | `cline.response_failed` |
 
 ```json
 {

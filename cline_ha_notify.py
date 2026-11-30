@@ -7,6 +7,7 @@ import getpass
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
@@ -15,6 +16,10 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 HOOK_NAMES = ("PreToolUse.py", "TaskComplete.py", "TaskError.py")
 QUESTION_TOOLS = ("ask_question", "ask_followup_question", "plan_mode_respond")
+MISTAKE_LIMIT = re.compile(
+    r"\b(?:max(?:imum)? consecutive mistakes reached|mistake_limit_reached|"
+    r"stopped after \d+/\d+ consecutive mistakes)\b", re.IGNORECASE,
+)
 MAX_INPUT = 1024 * 1024
 CONTINUE = '{"cancel": false, "contextModification": "", "errorMessage": ""}'
 
@@ -76,10 +81,15 @@ def notification(payload, settings):
             return None
         event = "cline.response_completed"
         message = "Cline finished responding to your message."
-    elif hook == "agent_error":
-        error = payload.get("error")
-        if isinstance(error, dict):
-            detail = error.get("message")
+    elif hook in ("agent_error", "session_shutdown"):
+        if hook == "session_shutdown":
+            detail = payload.get("reason")
+            if not isinstance(detail, str) or not MISTAKE_LIMIT.search(detail):
+                return None
+        else:
+            error = payload.get("error")
+            if isinstance(error, dict):
+                detail = error.get("message")
         event = "cline.response_failed"
         message = "Cline stopped because of an error and needs your attention."
     else:
@@ -176,28 +186,31 @@ def install_hooks(launcher, hooks_dir, config_dir):
     if not launcher.is_file() or not os.access(launcher, os.X_OK):
         raise ValueError("Install the Homebrew package before installing the hooks.")
 
-    hooks = hook_files(launcher)
+    files = {hooks_dir / name: (contents, 0o700) for name, contents in hook_files(launcher).items()}
+    plugin = hooks_dir.parent / "plugins" / "cline-ha-notify.js"
+    bundled_plugin = launcher.parent.parent / "libexec" / "mistake-limit.js"
+    plugin_import = f"export {{ default }} from {json.dumps(str(bundled_plugin))};\n"
+    files[plugin] = (plugin_import.encode("utf-8"), 0o600)
+
     existing = set()
-    for name, contents in hooks.items():
-        target = hooks_dir / name
+    for target, (contents, mode) in files.items():
         if target.is_symlink() or (target.exists() and not target.is_file()):
             raise ValueError(f"Existing hook needs manual integration: {target}")
         if target.is_file():
-            if target.read_bytes() != contents or not os.access(target, os.X_OK):
+            if target.read_bytes() != contents or (mode & 0o100 and not os.access(target, os.X_OK)):
                 raise ValueError(f"Existing hook needs manual integration: {target}")
-            existing.add(name)
+            existing.add(target)
 
-    hooks_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     created = []
     try:
-        for name, contents in hooks.items():
-            if name in existing:
+        for target, (contents, mode) in files.items():
+            if target in existing:
                 continue
-            target = hooks_dir / name
-            with NamedTemporaryFile(dir=hooks_dir) as staged:
+            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with NamedTemporaryFile(dir=target.parent) as staged:
                 staged.write(contents)
                 staged.flush()
-                os.fchmod(staged.fileno(), 0o700)
+                os.fchmod(staged.fileno(), mode)
                 os.link(staged.name, target)
                 created.append(target)
     except OSError:
@@ -206,6 +219,7 @@ def install_hooks(launcher, hooks_dir, config_dir):
         raise
 
     print(f"Cline CLI hooks installed in {hooks_dir}")
+    print(f"Cline CLI mistake-limit observer installed in {plugin}")
     path = webhook_file(config_dir)
     try:
         configured = bool(path.read_text(encoding="utf-8").strip())
