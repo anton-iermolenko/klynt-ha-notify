@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send Cline CLI lifecycle notifications to a Home Assistant webhook."""
+"""Send Klynt CLI lifecycle notifications to a Home Assistant webhook."""
 
 import argparse
 from datetime import datetime, timezone
@@ -30,16 +30,16 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def config_directory():
-    return Path.home() / ".config" / "cline-ha-notify"
+    return Path.home() / ".config" / "klynt-ha-notify"
 
 
 def webhook_file(config_dir):
-    override = os.environ.get("CLINE_HA_WEBHOOK_FILE")
+    override = os.environ.get("KLYNT_HA_WEBHOOK_FILE")
     return Path(override).expanduser() if override else config_dir / "webhook-url"
 
 
 def read_settings(config_dir):
-    override = os.environ.get("CLINE_HA_NOTIFY_SETTINGS_FILE")
+    override = os.environ.get("KLYNT_HA_NOTIFY_SETTINGS_FILE")
     path = Path(override).expanduser() if override else config_dir / "settings.json"
     try:
         settings = json.loads(path.read_text(encoding="utf-8"))
@@ -69,8 +69,8 @@ def notification(payload, settings):
         parameters = tool.get("input")
         if isinstance(parameters, dict):
             detail = parameters.get("question") or parameters.get("response")
-        event = "cline.waiting_for_answer"
-        message = "Cline is waiting for your answer."
+        event = "klynt.waiting_for_answer"
+        message = "Klynt is waiting for your answer."
     elif hook == "agent_end":
         turn = payload.get("turn")
         if isinstance(turn, dict):
@@ -79,8 +79,8 @@ def notification(payload, settings):
             detail = turn.get("outputText")
         if not response_completed_enabled(settings):
             return None
-        event = "cline.response_completed"
-        message = "Cline finished responding to your message."
+        event = "klynt.response_completed"
+        message = "Klynt finished responding to your message."
     elif hook in ("agent_error", "session_shutdown"):
         if hook == "session_shutdown":
             detail = payload.get("reason")
@@ -90,8 +90,8 @@ def notification(payload, settings):
             error = payload.get("error")
             if isinstance(error, dict):
                 detail = error.get("message")
-        event = "cline.response_failed"
-        message = "Cline stopped because of an error and needs your attention."
+        event = "klynt.response_failed"
+        message = "Klynt stopped because of an error and needs your attention."
     else:
         return None
 
@@ -163,7 +163,7 @@ def run_hook():
 
 
 def hook_files(launcher):
-    wrapper = b"#!/usr/bin/env python3\nfrom cline_ha_notify import main\n\nmain()\n"
+    wrapper = b"#!/usr/bin/env python3\nfrom klynt_ha_notify import main\n\nmain()\n"
     bridge = f'''#!/usr/bin/env python3
 import os
 
@@ -179,7 +179,7 @@ def main():
 if __name__ == "__main__":
     main()
 '''.encode("utf-8")
-    return {"cline_ha_notify.py": bridge, **dict.fromkeys(HOOK_NAMES, wrapper)}
+    return {"klynt_ha_notify.py": bridge, **dict.fromkeys(HOOK_NAMES, wrapper)}
 
 
 def install_hooks(launcher, hooks_dir, config_dir):
@@ -187,7 +187,7 @@ def install_hooks(launcher, hooks_dir, config_dir):
         raise ValueError("Install the Homebrew package before installing the hooks.")
 
     files = {hooks_dir / name: (contents, 0o700) for name, contents in hook_files(launcher).items()}
-    plugin = hooks_dir.parent / "plugins" / "cline-ha-notify.js"
+    plugin = hooks_dir.parent / "plugins" / "klynt-ha-notify.js"
     bundled_plugin = launcher.parent.parent / "libexec" / "mistake-limit.js"
     plugin_import = f"export {{ default }} from {json.dumps(str(bundled_plugin))};\n"
     files[plugin] = (plugin_import.encode("utf-8"), 0o600)
@@ -218,8 +218,8 @@ def install_hooks(launcher, hooks_dir, config_dir):
             target.unlink()
         raise
 
-    print(f"Cline CLI hooks installed in {hooks_dir}")
-    print(f"Cline CLI mistake-limit observer installed in {plugin}")
+    print(f"Klynt CLI hooks installed in {hooks_dir}")
+    print(f"Klynt CLI mistake-limit observer installed in {plugin}")
     path = webhook_file(config_dir)
     try:
         configured = bool(path.read_text(encoding="utf-8").strip())
@@ -232,17 +232,17 @@ def install_hooks(launcher, hooks_dir, config_dir):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", nargs="?", choices=("install-hooks",),
-                        help="install executable Cline CLI hooks for the current user")
+                        help="install executable Klynt CLI hooks for the current user")
     args = parser.parse_args()
     if args.command == "install-hooks":
-        cline_home = os.environ.get("CLINE_DIR")
-        hooks_dir = (Path(cline_home).expanduser() if cline_home else Path.home() / ".cline") / "hooks"
+        klynt_home = os.environ.get("KLYNT_DIR")
+        hooks_dir = (Path(klynt_home).expanduser() if klynt_home else Path.home() / ".klynt") / "hooks"
         # The formula invokes this file through its stable opt path.
-        launcher = Path(__file__).absolute().parents[1] / "bin" / "cline-ha-notify"
+        launcher = Path(__file__).absolute().parents[1] / "bin" / "klynt-ha-notify"
         try:
             install_hooks(launcher, hooks_dir, config_directory())
         except (OSError, ValueError) as error:
-            parser.exit(1, f"cline-ha-notify: {error}\n")
+            parser.exit(1, f"klynt-ha-notify: {error}\n")
         return 0
     return run_hook()
 

@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-import cline_ha_notify as notify
+import klynt_ha_notify as notify
 
 
 class Notifications(unittest.TestCase):
@@ -17,8 +17,8 @@ class Notifications(unittest.TestCase):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
-        self.config = self.home / ".config" / "cline-ha-notify"
-        self.hooks = self.home / ".cline" / "hooks"
+        self.config = self.home / ".config" / "klynt-ha-notify"
+        self.hooks = self.home / ".klynt" / "hooks"
         self.addCleanup(patch.stopall)
         patch.dict(os.environ, {"USER": "example-user", "PATH": os.environ["PATH"]}, clear=True).start()
         patch.object(notify, "config_directory", return_value=self.config).start()
@@ -32,11 +32,11 @@ class Notifications(unittest.TestCase):
     def test_full_payload_contract_for_all_events(self):
         cases = (
             ({"hookName": "tool_call", "tool_call": {"name": "ask_question", "input": {"question": "private"}}},
-             "cline.waiting_for_answer", "Cline is waiting for your answer."),
+             "klynt.waiting_for_answer", "Klynt is waiting for your answer."),
             ({"hookName": "agent_end", "turn": {"status": "completed", "outputText": "private"}},
-             "cline.response_completed", "Cline finished responding to your message."),
+             "klynt.response_completed", "Klynt finished responding to your message."),
             ({"hookName": "agent_error", "error": {"message": "private"}},
-             "cline.response_failed", "Cline stopped because of an error and needs your attention."),
+             "klynt.response_failed", "Klynt stopped because of an error and needs your attention."),
         )
         for payload, event, message in cases:
             with self.subTest(event=event):
@@ -50,7 +50,7 @@ class Notifications(unittest.TestCase):
         payload = {"hookName": "agent_end", "turn": {"outputText": "detail"}}
         result = notify.notification(payload, {"actorName": "another-user", "includeDetails": True})
         self.assertEqual(result["actor"], {"name": "another-user"})
-        self.assertEqual(result["message"], "Cline finished responding to your message.\n\ndetail")
+        self.assertEqual(result["message"], "Klynt finished responding to your message.\n\ndetail")
         self.assertEqual(result["data"]["message"], result["message"])
 
     def test_completion_preference_and_irrelevant_events(self):
@@ -81,7 +81,7 @@ class Notifications(unittest.TestCase):
             payload = {"hookName": "session_shutdown", "reason": reason}
             self.assertIsNone(notify.notification(payload, {}))
 
-    def test_missing_and_empty_url_allow_cline_to_continue(self):
+    def test_missing_and_empty_url_allow_klynt_to_continue(self):
         payload = {"hookName": "agent_end"}
         with patch.object(notify, "build_opener") as opener:
             self.run_hook(payload)
@@ -124,8 +124,8 @@ class Notifications(unittest.TestCase):
         self.assertNotIn("Set up notifications", output.getvalue())
         self.assertNotIn("example-private-url", output.getvalue())
         self.assertEqual(url_file.read_text(), "example-private-url")
-        self.assertEqual({p.name for p in self.hooks.iterdir()}, {*notify.HOOK_NAMES, "cline_ha_notify.py"})
-        plugin = self.hooks.parent / "plugins" / "cline-ha-notify.js"
+        self.assertEqual({p.name for p in self.hooks.iterdir()}, {*notify.HOOK_NAMES, "klynt_ha_notify.py"})
+        plugin = self.hooks.parent / "plugins" / "klynt-ha-notify.js"
         self.assertIn("/libexec/mistake-limit.js", plugin.read_text())
 
     @unittest.skipIf(os.name != "posix", "CLI hooks run on Unix-like systems")
@@ -141,8 +141,8 @@ class Notifications(unittest.TestCase):
         self.assertEqual(conflict.read_text(), "existing hook")
 
     @unittest.skipIf(os.name != "posix", "CLI hooks run on Unix-like systems")
-    def test_unavailable_brew_launcher_allows_cline_to_continue(self):
-        launcher = self.home / "cline-ha-notify"
+    def test_unavailable_brew_launcher_allows_klynt_to_continue(self):
+        launcher = self.home / "klynt-ha-notify"
         launcher.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         launcher.chmod(0o700)
         with redirect_stdout(io.StringIO()):
