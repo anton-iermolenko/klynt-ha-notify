@@ -3,11 +3,13 @@ import { spawn } from "node:child_process";
 let cli = false;
 
 export default {
-  name: "cline-ha-notify-mistake-limit",
+  name: "klynt-ha-notify-mistake-limit",
   manifest: { capabilities: ["hooks"] },
 
   setup(_api, context) {
-    cli = context?.client?.name === "cline-cli";
+    const clientName = context?.client?.name;
+    // `cline-cli` is the pre-rebrand client identity of older CLI versions.
+    cli = clientName === "klynt-cli" || clientName === "cline-cli";
   },
 
   hooks: {
@@ -26,7 +28,7 @@ export default {
 
       await new Promise((resolve) => {
         try {
-          const child = spawn("cline-ha-notify", [], {
+          const child = spawn("klynt-ha-notify", [], {
             stdio: ["pipe", "ignore", "ignore"],
             timeout: 4500,
           });
