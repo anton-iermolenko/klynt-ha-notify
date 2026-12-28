@@ -8,8 +8,7 @@ export default {
 
   setup(_api, context) {
     const clientName = context?.client?.name;
-    // `cline-cli` is the pre-rebrand client identity of older CLI versions.
-    cli = clientName === "klynt-cli" || clientName === "cline-cli";
+    cli = clientName === "klynt-cli";
   },
 
   hooks: {

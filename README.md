@@ -17,7 +17,7 @@ brew "anton-iermolenko/repack/klynt-ha-notify", trusted: true,
      postinstall: '"${HOMEBREW_PREFIX}/opt/klynt-ha-notify/bin/klynt-ha-notify" install-hooks'
 ```
 
-The setup command writes executable hooks to `~/.klynt/hooks/`, or `$KLYNT_DIR/hooks/` if set. It also registers a bundled mistake-limit observer in the matching `plugins/` directory. The observer acts only for sessions whose client is `klynt-cli` (the pre-rebrand `cline-cli` is also accepted). Run setup as the user who runs the CLI. Setup preserves unrelated hooks and stops before overwriting a conflicting file. If the webhook file needs to be set up, the command prints its location.
+The setup command writes executable hooks to `~/.klynt/hooks/`, or `$KLYNT_DIR/hooks/` if set. It also registers a bundled mistake-limit observer in the matching `plugins/` directory. The observer acts only for sessions whose client is `klynt-cli`. Run setup as the user who runs the CLI. Setup preserves unrelated hooks and stops before overwriting a conflicting file. If the webhook file needs to be set up, the command prints its location.
 
 ## Configure Home Assistant
 
